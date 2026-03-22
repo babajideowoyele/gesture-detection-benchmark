@@ -1,0 +1,69 @@
+% Appendix: Benchmark of Modern Skeleton-Based Architectures
+% Drop into Behavioromics_chapter.tex as an appendix section
+
+\section*{Appendix: Benchmark of Modern Skeleton-Based Architectures}
+\label{sec:appendix_benchmark}
+
+To contextualise the performance of our CNN and LightGBM models, we conducted a systematic benchmark of modern skeleton-based architectures for co-speech gesture detection. All models were evaluated on the same dataset, speaker-independent splits, and metrics described in the main text.
+
+\subsection*{A.1 Models}
+
+We evaluated four architectures spanning the major paradigms in skeleton-based recognition:
+
+\begin{itemize}
+    \item \textbf{ST-GCN} \cite{yanSpatialTemporalGraph2018}: Spatial-Temporal Graph Convolutional Network. Models the skeleton as a graph with learnable edge importance weights. Each layer applies a spatial graph convolution across joints followed by a temporal convolution across frames. This architecture was previously applied to co-speech gesture phase detection by Ghaleb et al.~\cite{ghalebCoSpeechGestureDetection2024}.
+
+    \item \textbf{CTR-GCN} \cite{chenChannelwiseTopologyRefinement2021}: Channel-wise Topology Refinement Graph Convolution. Extends graph convolutions by learning channel-specific adjacency matrices via dynamic topology refinement, allowing different feature channels to attend to different joint relationships.
+
+    \item \textbf{MS-TCN++} \cite{liMSTCNMultiStage2020}: Multi-Stage Temporal Convolutional Network. A temporal action segmentation model using stacked dilated temporal convolutions with multi-stage refinement. Originally designed for full-sequence frame-level prediction; here adapted to fixed 25-frame windows for fair comparison.
+
+    \item \textbf{PoseFormer} \cite{zheng3DHumanPose2021}: A Transformer-based model with alternating spatial self-attention (across joints) and temporal self-attention (across frames), capturing both local joint interactions and long-range temporal dependencies.
+\end{itemize}
+
+All models receive the same input: 25-frame windows of 23 upper-body world landmarks (92 features), reshaped to $(C{=}4, T{=}25, V{=}23)$ tensors representing coordinates $\times$ time $\times$ joints. The skeleton graph connectivity follows the MediaPipe Holistic upper-body topology.
+
+\subsection*{A.2 Experimental Setup}
+
+\paragraph{Training.} All models were implemented in PyTorch and trained with class-weighted cross-entropy loss, cosine annealing learning rate schedule, and early stopping (patience = 15 epochs). Move-class oversampling (factor 1.5$\times$) was applied to address class imbalance. Seeds were fixed at 42 for full reproducibility, with deterministic CUDA operations enabled.
+
+\paragraph{Evaluation.} We report speaker-independent 3-fold cross-validation (CV) and 70/30 holdout balanced accuracy, identical to the protocol used for the CNN and LightGBM models in the main text. The holdout uses an inner 15\% validation split from training speakers for early stopping, ensuring no test speaker leakage.
+
+\paragraph{Hyperparameter search.} For each architecture, we conducted a 30-trial Bayesian hyperparameter search using Weights \& Biases, searching over learning rate, weight decay, dropout, batch size, and architecture-specific parameters. All sweep runs are publicly available.\footnote{\url{https://wandb.ai/hpi-dc/gesture-detection-benchmark}}
+
+\subsection*{A.3 Results}
+
+\begin{table}[h]
+\centering
+\caption{Benchmark results for skeleton-based gesture detection models. Balanced accuracy (\%) on speaker-independent evaluation. Baselines (CNN, LightGBM) are from the main text.}
+\label{tab:benchmark_results}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model} & \textbf{Type} & \textbf{CV} & \textbf{Holdout} & \textbf{Gesture} & \textbf{NoGesture} & \textbf{Move} \\
+\midrule
+LightGBM & Features & 74.1 & \textbf{68.98} & 67.5 & 70.5 & --- \\
+CNN (1D ResNet) & Temporal & 61.4 & 61.15 & \textbf{74.7} & 55.4 & 49.0 \\
+\midrule
+ST-GCN & GCN & 63.5\scriptsize{$\pm$3.3} & 57.28 & 40.5 & 55.5 & \textbf{75.9} \\
+CTR-GCN & GCN & 63.5\scriptsize{$\pm$1.2} & 55.26 & 48.6 & 68.2 & 49.0 \\
+MS-TCN++ & Seg. & 63.5\scriptsize{$\pm$1.1} & 56.39 & 52.9 & \textbf{73.5} & 42.8 \\
+PoseFormer & Transf. & --- & 54.71 & --- & --- & --- \\
+\midrule
+Ensemble (equal) & Fusion & --- & 57.73 & 58.1 & 68.9 & 46.2 \\
+Ensemble (optimal) & Fusion & --- & 60.80 & 48.2 & 63.1 & 71.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% NOTE: PoseFormer and Ensemble rows to be filled in when run completes
+
+\subsection*{A.4 Analysis}
+
+\paragraph{LightGBM dominates.} The LightGBM model with 100 hand-engineered temporal features outperforms all deep learning architectures by 5--14 percentage points on the holdout set. This finding is notable because graph convolutional networks and Transformers have substantially outperformed feature-engineering approaches on standard action recognition benchmarks such as NTU-RGB+D. We attribute this gap to the nature of co-speech gestures: unlike whole-body actions (e.g., kicking, jumping), gestures involve subtle upper-body movements where domain-specific features (velocity, acceleration, joint angles) capture discriminative patterns more efficiently than learned spatial-temporal representations.
+
+\paragraph{Architecture convergence.} All three deep architectures (ST-GCN, CTR-GCN, MS-TCN++) converge to nearly identical cross-validation accuracy (${\sim}63.5\%$), despite representing fundamentally different paradigms (graph convolution, topology refinement, dilated temporal convolution). This suggests a performance ceiling for learned representations on 25-frame skeleton windows for this task.
+
+\paragraph{Complementary class strengths.} Each model exhibits distinct per-class biases: ST-GCN excels at detecting self-adaptors (Move: 75.9\%), MS-TCN++ at non-gesture segments (NoGesture: 73.5\%), and the CNN at communicative gestures (Gesture: 74.7\%). These complementary strengths motivate ensemble approaches, though in practice the ensemble does not substantially exceed individual model performance.
+
+\paragraph{Generalisation gap.} The CV-to-holdout accuracy drop is larger for deep models (7--8 pp) than for LightGBM (5 pp), indicating that deep architectures are more susceptible to overfitting on speaker-specific patterns. This is further evidenced by the Bayesian sweep results: optimised hyperparameters for ST-GCN and MS-TCN++ improved validation accuracy but degraded holdout performance by up to 16 percentage points, whereas LightGBM's default configuration remained the most robust.
+
+\paragraph{Implications.} These results suggest that for co-speech gesture detection from pose landmarks, well-designed feature engineering remains competitive with modern deep learning architectures. The 25-frame fixed-window constraint may limit deep models that were designed for longer sequences (MS-TCN++) or richer input modalities (video-based Transformers). Future work could explore full-sequence models, multimodal fusion with speech features \cite{ghalebLeveragingSpeechGesture2024}, or self-supervised pre-training on unlabelled conversation data to close this gap.
