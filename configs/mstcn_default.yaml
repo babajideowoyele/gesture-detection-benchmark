@@ -1,0 +1,44 @@
+# MS-TCN++ configuration for co-speech gesture segmentation
+# Reference: Li et al. "MS-TCN++: Multi-Stage Temporal Convolutional
+#            Network for Action Segmentation" (TPAMI 2020)
+#
+# Key difference from sliding window: operates on full sequences,
+# outputs frame-level predictions without fixed window size.
+
+model:
+  name: mstcn
+  num_stages: 4
+  num_layers_per_stage: 10
+  num_features: 64
+  in_channels: 92         # flat landmarks (or 23*4 reshaped)
+  num_classes: 3           # Gesture, Move, NoGesture
+  dropout: 0.5
+  causal: false            # set true for real-time inference
+
+data:
+  feature_set: world
+  # No fixed seq_length - operates on full video sequences
+  max_seq_length: 2000     # pad/truncate if needed
+  augmentation:
+    speed_perturbation: [0.9, 1.1]
+    random_shift: 5        # frames
+
+training:
+  batch_size: 8            # full sequences, so smaller batch
+  epochs: 100
+  learning_rate: 0.0005
+  optimizer: adam
+  weight_decay: 0.0001
+  lr_scheduler: cosine
+  early_stopping_patience: 15
+  loss: ce+tmse             # cross-entropy + temporal MSE smoothing
+  tmse_weight: 0.15
+  move_oversample_factor: 1.5
+
+validation:
+  strategy: speaker_independent
+  num_folds: 3
+
+wandb:
+  project: gesture-detection-benchmark
+  entity: hpi-dc

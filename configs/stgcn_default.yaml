@@ -1,0 +1,54 @@
+# ST-GCN configuration for co-speech gesture detection
+# Reference: Yan et al. "Spatial Temporal Graph Convolutional Networks
+#            for Skeleton-Based Action Recognition" (AAAI 2018)
+
+model:
+  name: stgcn
+  num_joints: 23
+  in_channels: 4          # x, y, z, visibility
+  num_classes: 3           # Gesture, Move, NoGesture
+  graph_strategy: spatial  # spatial | uniform | distance
+  edge_importance: true    # learnable edge importance weights
+
+  gcn_layers:
+    - {out_channels: 64, temporal_kernel: 9, stride: 1}
+    - {out_channels: 64, temporal_kernel: 9, stride: 1}
+    - {out_channels: 64, temporal_kernel: 9, stride: 1}
+    - {out_channels: 128, temporal_kernel: 9, stride: 2}
+    - {out_channels: 128, temporal_kernel: 9, stride: 1}
+    - {out_channels: 128, temporal_kernel: 9, stride: 1}
+    - {out_channels: 256, temporal_kernel: 9, stride: 2}
+    - {out_channels: 256, temporal_kernel: 9, stride: 1}
+    - {out_channels: 256, temporal_kernel: 9, stride: 1}
+
+  dropout: 0.5
+
+data:
+  seq_length: 25
+  feature_set: world       # world (92 features = 23 joints x 4)
+  augmentation:
+    random_rotation: 15     # degrees
+    random_scale: [0.95, 1.05]
+    joint_dropout: 0.05     # probability of masking a joint
+    temporal_crop: true
+
+training:
+  batch_size: 64
+  epochs: 100
+  learning_rate: 0.1
+  optimizer: sgd
+  momentum: 0.9
+  weight_decay: 0.0001
+  lr_scheduler: cosine
+  warmup_epochs: 5
+  early_stopping_patience: 15
+  move_oversample_factor: 1.5
+  label_smoothing: 0.05
+
+validation:
+  strategy: speaker_independent
+  num_folds: 3
+
+wandb:
+  project: gesture-detection-benchmark
+  entity: hpi-dc

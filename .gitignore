@@ -1,0 +1,31 @@
+# Data
+data/
+*.npz
+*.npy
+*.pkl
+
+# Model outputs
+output/
+checkpoints/
+wandb/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environment
+.env
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
